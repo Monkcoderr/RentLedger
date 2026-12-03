@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { firstZodMessage, meterSchema, moneySchema, parsePositiveId } from '../lib/validation'
+import { dueDateForMonth } from '../lib/due-date'
 import type { AppEnv } from '../types'
 
 const billingMonthSchema = z.string().regex(
@@ -45,6 +46,7 @@ interface SheetRow {
   tenant_id: number | null
   tenant_name: string | null
   tenant_phone: string | null
+  tenant_move_in_date: string | null
   live_prior_arrears: number | null
   bill_id: number | null
   bill_tenant_id: number | null
@@ -191,7 +193,8 @@ billing.get('/sheet', async (context) => {
          f.id AS flat_id, f.building, f.flat_number,
          f.base_rent AS flat_base_rent, f.water_charge, f.maintenance_charge,
          f.last_meter_reading, t.id AS tenant_id, t.name AS tenant_name,
-         t.phone AS tenant_phone, COALESCE(p.live_prior_arrears, 0) AS live_prior_arrears,
+         t.phone AS tenant_phone, t.move_in_date AS tenant_move_in_date,
+         COALESCE(p.live_prior_arrears, 0) AS live_prior_arrears,
          b.id AS bill_id, b.tenant_id AS bill_tenant_id, b.billing_month,
          b.prev_reading, b.curr_reading, b.unit_rate, b.electricity_amount,
          b.base_rent AS bill_base_rent, b.fixed_charges, b.extra_charges,
@@ -224,6 +227,8 @@ billing.get('/sheet', async (context) => {
       tenant_id: row.tenant_id!,
       tenant_name: row.tenant_name!,
       tenant_phone: row.tenant_phone!,
+      move_in_date: row.tenant_move_in_date!,
+      due_date: dueDateForMonth(row.tenant_move_in_date!, month),
       prev_reading: bill?.prev_reading ?? row.last_meter_reading!,
       live_prior_arrears: Number(row.live_prior_arrears ?? 0),
       grand_payable: bill?.grand_payable ?? Number(row.live_prior_arrears ?? 0),

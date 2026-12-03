@@ -85,6 +85,8 @@ export interface BillingSheetItem {
   tenant_id: number
   tenant_name: string
   tenant_phone: string
+  move_in_date: string
+  due_date: string
   prev_reading: number
   live_prior_arrears: number
   grand_payable: number
@@ -129,6 +131,7 @@ export interface PaymentLedgerItem extends Bill {
   maintenance_charge: number
   tenant_name: string
   tenant_phone: string
+  tenant_move_in_date: string
   payments: Payment[]
 }
 
@@ -275,6 +278,33 @@ export interface Settlement {
   notes: string
 }
 
+export interface NotificationPreferences {
+  notify_enabled: 0 | 1
+  notify_days_before: 0 | 1 | 2
+  notify_overdue_days: string
+  notify_lease_expiry: 0 | 1
+  notify_backup_day: number
+}
+
+export interface NotificationStatus {
+  vapidConfigured: boolean
+  vapidPublicKey: string | null
+  subscribedCount: number
+  prefs: NotificationPreferences
+}
+
+export interface CustomReminder {
+  id: number
+  title: string
+  due_date: string
+  repeat_monthly: boolean
+  flat_id: number | null
+  is_done: boolean
+  created_at: string
+  building: string | null
+  flat_number: string | null
+}
+
 export interface AppSettings {
   landlord_name: string
   upi_id: string
@@ -302,6 +332,7 @@ interface ApiErrorBody {
     code?: string
     message?: string
   }
+  errors?: string[]
   retry_after_seconds?: number
 }
 
@@ -331,7 +362,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const error = body.error
     throw new ApiError(
-      typeof error === 'string' ? error : error?.message ?? 'The request could not be completed.',
+      typeof error === 'string' ? error : error?.message ?? body.errors?.[0] ?? 'The request could not be completed.',
       response.status,
       typeof error === 'string' ? 'API_ERROR' : error?.code,
       body.retry_after_seconds,
@@ -398,6 +429,22 @@ export const api = {
     request<{ payment: Payment; bill: { id: number; total_amount: number; paid_amount: number; balance_due: number; status: Bill['status'] } }>('/api/payments', json('POST', input)),
   deletePayment: (paymentId: number) =>
     request<{ ok: true; bill: { id: number; total_amount: number; paid_amount: number; balance_due: number; status: Bill['status'] } }>(`/api/payments/${paymentId}`, json('DELETE')),
+
+  notificationStatus: () => request<NotificationStatus>('/api/notifications/status'),
+  subscribeNotifications: (input: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<{ subscribed: true; subscribedCount: number }>('/api/notifications/subscribe', json('POST', input)),
+  unsubscribeNotifications: (endpoint: string) =>
+    request<{ ok: true; removed: boolean }>('/api/notifications/subscribe', json('DELETE', { endpoint })),
+  updateNotificationPreferences: (input: Partial<NotificationPreferences>) =>
+    request<{ prefs: NotificationPreferences }>('/api/notifications/prefs', json('PATCH', input)),
+  testNotification: () => request<{ delivered: number; failed: number; removed: number; errors: string[] }>('/api/notifications/test', json('POST')),
+
+  listReminders: () => request<{ reminders: CustomReminder[] }>('/api/reminders'),
+  createReminder: (input: { title: string; due_date: string; repeat_monthly: boolean; flat_id?: number | null }) =>
+    request<{ reminder: CustomReminder }>('/api/reminders', json('POST', input)),
+  updateReminder: (id: number, input: Partial<Pick<CustomReminder, 'title' | 'due_date' | 'repeat_monthly' | 'flat_id' | 'is_done'>>) =>
+    request<{ reminder: CustomReminder }>(`/api/reminders/${id}`, json('PATCH', input)),
+  deleteReminder: (id: number) => request<{ ok: true }>(`/api/reminders/${id}`, json('DELETE')),
 
   settings: () => request<AppSettings>('/api/settings'),
   updateSettings: (input: Partial<Pick<AppSettings, 'landlord_name' | 'upi_id' | 'default_unit_rate'>>) =>

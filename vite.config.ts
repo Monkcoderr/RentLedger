@@ -11,7 +11,7 @@ export default defineConfig({
     cloudflare({ viteEnvironment: { name: 'worker' } }),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['flatledger.svg'],
+      includeAssets: ['flatledger.svg', 'badge-72.png'],
       manifest: {
         name: 'FlatLedger',
         short_name: 'FlatLedger',
@@ -30,6 +30,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        importScripts: ['/push-sw.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
       },

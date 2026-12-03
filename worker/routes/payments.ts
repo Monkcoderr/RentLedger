@@ -55,6 +55,7 @@ interface LedgerRow {
   maintenance_charge: number | null
   tenant_name: string | null
   tenant_phone: string | null
+  tenant_move_in_date: string | null
   live_prior_arrears: number | null
 }
 
@@ -139,6 +140,7 @@ payments.get('/', async (context) => {
        SELECT
          b.*, f.building, f.flat_number, f.water_charge, f.maintenance_charge,
          t.name AS tenant_name, t.phone AS tenant_phone,
+         t.move_in_date AS tenant_move_in_date,
          COALESCE(p.live_prior_arrears, 0) AS live_prior_arrears
        FROM bills b
        JOIN flats f ON f.id = b.flat_id
@@ -204,6 +206,7 @@ payments.get('/', async (context) => {
       maintenance_charge: row.maintenance_charge!,
       tenant_name: row.tenant_name!,
       tenant_phone: row.tenant_phone!,
+      tenant_move_in_date: row.tenant_move_in_date!,
       payments: byBill.get(row.id!) ?? [],
     }
   })

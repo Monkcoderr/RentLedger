@@ -6,9 +6,12 @@ import dashboardRoutes from './routes/dashboard'
 import exportRoutes from './routes/export'
 import flatRoutes from './routes/flats'
 import paymentRoutes from './routes/payments'
+import notificationRoutes from './routes/notifications'
+import reminderRoutes from './routes/reminders'
 import settingsRoutes from './routes/settings'
 import tenantRoutes from './routes/tenants'
-import type { AppEnv } from './types'
+import { runDailyNotifications } from './lib/notifications'
+import type { AppEnv, Bindings } from './types'
 
 const app = new Hono<AppEnv>()
 
@@ -62,6 +65,8 @@ app.route('/api/dashboard', dashboardRoutes)
 app.route('/api/export', exportRoutes)
 app.route('/api/flats', flatRoutes)
 app.route('/api/payments', paymentRoutes)
+app.route('/api/notifications', notificationRoutes)
+app.route('/api/reminders', reminderRoutes)
 app.route('/api/settings', settingsRoutes)
 app.route('/api/tenants', tenantRoutes)
 
@@ -87,5 +92,16 @@ app.onError((error, context) => {
   )
 })
 
+export async function scheduled(
+  _controller: ScheduledController,
+  env: Bindings,
+  context: ExecutionContext,
+): Promise<void> {
+  context.waitUntil(runDailyNotifications(env, new Date()))
+}
+
 export { app }
-export default app
+export default {
+  fetch: app.fetch,
+  scheduled,
+} satisfies ExportedHandler<Bindings>

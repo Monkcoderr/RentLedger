@@ -8,6 +8,7 @@ import { MoveOutSheet } from '../components/flats/MoveOutSheet'
 import { TenantFormSheet } from '../components/flats/TenantFormSheet'
 import { Currency } from '../components/ui/Currency'
 import { api, type RecentBill, type Tenant } from '../lib/api'
+import { monthlyDueLabel } from '../lib/due-date'
 import { buildDirectWhatsAppUrl } from '../lib/whatsapp'
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -100,7 +101,7 @@ export function FlatDetailPage() {
           </section>
 
           {tenant ? <section className="theme-surface mt-5 rounded-[28px] border border-app-border bg-surface p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-coral">Active tenant</p><h2 className="font-display mt-1 text-xl font-bold tracking-[-0.04em]">{tenant.name}</h2></div>{warning ? <span className={`rounded-full px-2.5 py-1 text-[0.62rem] font-bold ${warning.className}`}>{warning.label}</span> : null}</div>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-coral">Active tenant</p><h2 className="font-display mt-1 text-xl font-bold tracking-[-0.04em]">{tenant.name}</h2><span className="mt-2 inline-flex rounded-full bg-coral/10 px-2.5 py-1 text-[0.68rem] font-bold text-coral">{monthlyDueLabel(tenant.move_in_date)}</span></div>{warning ? <span className={`rounded-full px-2.5 py-1 text-[0.62rem] font-bold ${warning.className}`}>{warning.label}</span> : null}</div>
             <div className="mt-4 flex gap-2"><a aria-label={`Call ${tenant.name}`} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-app-bg text-sm font-semibold" href={`tel:${tenant.phone}`}><Phone size={16} /> Call</a><a aria-label={`WhatsApp ${tenant.name}`} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#25D366]/12 text-sm font-semibold text-[#16a34a]" href={buildDirectWhatsAppUrl(tenant.phone)} rel="noreferrer" target="_blank"><MessageCircle size={16} /> WhatsApp</a></div>
             <dl className="mt-5 space-y-3 text-sm"><div className="flex justify-between gap-4"><dt className="text-secondary">Phone</dt><dd className="tabular-nums font-semibold">{tenant.phone}</dd></div><div className="flex justify-between gap-4"><dt className="text-secondary">Move-in</dt><dd className="font-semibold">{formatDate(tenant.move_in_date)}</dd></div><div className="flex justify-between gap-4"><dt className="text-secondary">Agreement end</dt><dd className="font-semibold">{formatDate(tenant.agreement_end_date)}</dd></div><div className="flex justify-between gap-4"><dt className="text-secondary">Security deposit</dt><dd><Currency amount={tenant.security_deposit} className="font-semibold" /></dd></div></dl>
             {tenant.drive_doc_link ? <a className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-app-border text-sm font-semibold" href={tenant.drive_doc_link} rel="noreferrer" target="_blank"><FileText size={16} /> View Docs</a> : null}

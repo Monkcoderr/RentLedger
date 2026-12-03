@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AuthGate } from './components/auth/AuthGate'
 import { AppShell } from './components/layout/AppShell'
+import { PwaUpdater } from './components/pwa/PwaUpdater'
 
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })))
 const FlatsPage = lazy(() => import('./pages/FlatsPage').then((module) => ({ default: module.FlatsPage })))
@@ -20,21 +21,22 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AuthGate>
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route element={<HomePage />} index />
-            <Route element={<FlatsPage />} path="flats" />
-            <Route element={<FlatDetailPage />} path="flats/:id" />
-            <Route element={<BillingPage />} path="billing" />
-            <Route element={<PaymentsPage />} path="payments" />
-            <Route element={<SettingsPage />} path="settings" />
-            <Route element={<Navigate replace to="/" />} path="*" />
-          </Route>
-        </Routes>
-      </Suspense>
-      <Toaster closeButton position="top-center" richColors />
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route element={<HomePage />} index />
+              <Route element={<FlatsPage />} path="flats" />
+              <Route element={<FlatDetailPage />} path="flats/:id" />
+              <Route element={<BillingPage />} path="billing" />
+              <Route element={<PaymentsPage />} path="payments" />
+              <Route element={<SettingsPage />} path="settings" />
+              <Route element={<Navigate replace to="/" />} path="*" />
+            </Route>
+          </Routes>
+        </Suspense>
       </AuthGate>
+      <PwaUpdater />
+      <Toaster closeButton position="top-center" richColors />
     </MotionConfig>
   )
 }

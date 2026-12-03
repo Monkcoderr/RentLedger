@@ -30,6 +30,7 @@ function bill(overrides: Partial<PaymentLedgerItem> = {}): PaymentLedgerItem {
     maintenance_charge: 500,
     tenant_name: 'Anita Sharma',
     tenant_phone: '98765 43210',
+    tenant_move_in_date: '2026-01-04',
     payments: [{ id: 9, bill_id: 4, amount: 2000, mode: 'UPI', paid_at: '2026-12-10', note: 'UPI123', created_at: '2026-12-10T10:00:00.000Z' }],
     ...overrides,
   }

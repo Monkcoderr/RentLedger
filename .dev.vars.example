@@ -1,3 +1,8 @@
 # Copy this file to .dev.vars for local development only.
 # Use at least 32 random bytes in production, set with: npx wrangler secret put SESSION_SECRET
 SESSION_SECRET="replace-with-a-long-random-local-development-secret"
+
+# Generate these URL-safe P-256 keys with the commands in DEPLOY.md.
+VAPID_PUBLIC_KEY="replace-with-url-safe-vapid-public-key"
+VAPID_PRIVATE_KEY="replace-with-url-safe-vapid-private-key"
+VAPID_SUBJECT="mailto:admin@flatledger.local"

@@ -4,7 +4,7 @@ FlatLedger can run on the Cloudflare free plan. Review Cloudflare's current free
 
 ## Prerequisites
 
-- Node.js 20 or newer
+- Node.js 22 or newer
 - A Cloudflare account
 - This repository checked out locally
 
@@ -38,6 +38,22 @@ Create a random session secret of at least 32 bytes and store it as a Worker sec
 npx wrangler secret put SESSION_SECRET
 ```
 
+Generate a P-256 VAPID key pair with Node.js from PowerShell. The generated keys remain only in the current shell session:
+
+```powershell
+$vapid = node -e "const {generateKeyPairSync}=require('node:crypto'); const {publicKey,privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'}); const pub=publicKey.export({format:'jwk'}), priv=privateKey.export({format:'jwk'}); console.log(JSON.stringify({publicKey:Buffer.concat([Buffer.from([4]),Buffer.from(pub.x,'base64url'),Buffer.from(pub.y,'base64url')]).toString('base64url'),privateKey:priv.d}))" | ConvertFrom-Json; $VAPID_PUBLIC_KEY = $vapid.publicKey; $VAPID_PRIVATE_KEY = $vapid.privateKey
+```
+
+Then set the three Worker secrets with these exact commands:
+
+```powershell
+$VAPID_PUBLIC_KEY | npx wrangler secret put VAPID_PUBLIC_KEY
+$VAPID_PRIVATE_KEY | npx wrangler secret put VAPID_PRIVATE_KEY
+'mailto:admin@flatledger.local' | npx wrangler secret put VAPID_SUBJECT
+```
+
+Use an email address you monitor for `VAPID_SUBJECT` in production. For local development, copy `.dev.vars.example` to `.dev.vars` and place the same URL-safe keys there.
+
 Build and deploy:
 
 ```powershell
@@ -70,6 +86,7 @@ The app uses local `192x192` and `512x512` maskable PNG icons and works as a sta
 ## Production checklist
 
 - `SESSION_SECRET` exists only in Cloudflare secrets.
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` exist only in Cloudflare secrets.
 - The D1 `database_id` is the production database ID.
 - All remote migrations report applied.
 - Login, CSV export, JSON backup, restore preview, and PIN change have been tested.
