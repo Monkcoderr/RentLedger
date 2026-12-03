@@ -1,0 +1,22 @@
+
+> flatledger@0.1.0 dev
+> vite --host 127.0.0.1 --port 5173
+
+Using secrets defined in .dev.vars
+Using secrets defined in .dev.vars
+
+  [32m[1mVITE[22m v8.4.1[39m  [2mready in [0m[1m3109[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m5173[22m/[39m
+  [32m➜[39m  [1mDebug[22m:   [2m[33mhttp://127.0.0.1:[1m5173[22m[2m/__debug[39m[22m
+[2m6:26:32 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/tokens.css[22m
+[2m6:26:37 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/tokens.css, /src/components/flats/MoveOutSheet.tsx[22m
+[2m6:26:37 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/tokens.css, /src/components/flats/TenantFormSheet.tsx[22m
+[2m6:26:46 pm[22m [36m[1m[vite][22m[39m [32m[2m(worker)[22m[39m [32mhmr update [39m[2mvirtual:cloudflare/worker-entry[22m
+[2m6:26:46 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/tokens.css[22m
+[vite] hot updated: virtual:cloudflare/worker-entry
+[2m6:26:51 pm[22m [36m[1m[vite][22m[39m [32m[2m(worker)[22m[39m [32mhmr update [39m[2mvirtual:cloudflare/worker-entry[22m
+[2m6:26:51 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/tokens.css[22m
+[vite] hot updated: virtual:cloudflare/worker-entry
+[2m6:26:57 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/tokens.css[22m
+[2m6:27:25 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/tokens.css[22m

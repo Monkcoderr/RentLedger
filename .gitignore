@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.dev.vars
+.env*
+!.dev.vars.example
+.wrangler/
+.vite/
+coverage/
+*.tsbuildinfo
+.DS_Store
+
+test-artifacts/
