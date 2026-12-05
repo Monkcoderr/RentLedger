@@ -48,7 +48,7 @@ function RecentBillCard({ bill }: { bill: RecentBill }) {
     : bill.status === 'PARTIAL'
       ? 'bg-amber-500/12 text-amber-500'
       : 'bg-coral/10 text-coral'
-  return <button aria-label={`Open payments for ${billMonth(bill.billing_month)}`} className="tactile w-full rounded-[22px] border border-app-border bg-surface p-4 text-left shadow-sm" onClick={() => navigate(`/payments?month=${bill.billing_month}`)} type="button"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{billMonth(bill.billing_month)}</h3><p className="mt-1 text-xs text-secondary">{units.toLocaleString('en-IN', { maximumFractionDigits: 3 })} units • Electricity <Currency amount={bill.electricity_amount} /></p></div><span className={`rounded-full px-2.5 py-1 text-[0.62rem] font-bold uppercase ${badge}`}>{bill.status === 'UNPAID' ? 'Unpaid' : bill.status === 'PARTIAL' ? 'Partial' : 'Paid'}</span></div><div className="mt-3 flex items-center justify-between border-t border-app-border pt-3"><span className="text-xs font-semibold text-secondary">Current month total</span><Currency amount={bill.total_amount} className="font-display text-base font-bold" /></div></button>
+  return <button aria-label={`Open payments for ${billMonth(bill.billing_month)}`} className="tactile w-full rounded-[22px] border border-app-border bg-surface p-4 text-left shadow-sm" onClick={() => navigate(`/payments?month=${bill.billing_month}`)} type="button"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{billMonth(bill.billing_month)}</h3><p className="mt-1 text-xs text-secondary">{units.toLocaleString('en-IN', { maximumFractionDigits: 3 })} units • Electricity <Currency amount={bill.electricity_amount} /></p></div><span className={`rounded-full px-2.5 py-1 text-[0.62rem] font-bold uppercase ${badge}`}>{bill.status === 'UNPAID' ? 'Unpaid' : bill.status === 'PARTIAL' ? 'Partial' : 'Paid'}</span></div><div className="mt-3 flex items-center justify-between border-t border-app-border pt-3"><span className="text-xs font-semibold text-secondary">Bill total</span><Currency amount={bill.total_amount} className="font-display text-base font-bold" /></div></button>
 }
 
 export function FlatDetailPage() {
@@ -113,7 +113,7 @@ export function FlatDetailPage() {
           <section className="mt-7"><div className="mb-3 flex items-center gap-2"><CalendarDays className="text-coral" size={18} /><h2 className="font-display text-base font-bold">Past tenant history</h2><span className="ml-auto rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-secondary">{pastTenants.length}</span></div>{pastTenants.length ? <div className="space-y-3">{pastTenants.map((past) => <PastTenant key={past.id} tenant={past} />)}</div> : <div className="rounded-[22px] border border-dashed border-app-border p-6 text-center text-sm text-secondary">No past tenants for this flat.</div>}</section>
 
           <FlatFormSheet flat={flat} onOpenChange={setEditFlatOpen} open={editFlatOpen} />
-          <TenantFormSheet flatId={flat.id} onOpenChange={setTenantOpen} open={tenantOpen} tenant={tenant} />
+          <TenantFormSheet baseRent={flat.base_rent} flatId={flat.id} onOpenChange={setTenantOpen} open={tenantOpen} tenant={tenant} />
           {(tenant || moveOutOpen) ? <MoveOutSheet flat={flat} onOpenChange={setMoveOutOpen} open={moveOutOpen} /> : null}
         </>}
       </main>

@@ -9,6 +9,7 @@ import {
   parsePositiveId,
   phoneSchema,
 } from '../lib/validation'
+import { dueDateForMonth, istDateString } from '../lib/due-date'
 import type { AppEnv } from '../types'
 
 const flatCreateSchema = z.object({
@@ -29,6 +30,26 @@ const flatUpdateSchema = z.object({
   last_meter_reading: meterSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.')
 
+const billingMonthSchema = z.string().regex(
+  /^\d{4}-(0[1-9]|1[0-2])$/,
+  'Billing month must use YYYY-MM.',
+)
+
+const historicalMonthSchema = z.object({
+  billing_month: billingMonthSchema,
+  status: z.enum(['PAID', 'UNPAID', 'PARTIAL']),
+  paid_amount: moneySchema.optional(),
+  rent_amount: moneySchema.optional(),
+}).strict().superRefine((value, context) => {
+  if (value.status === 'PARTIAL' && (value.paid_amount === undefined || value.paid_amount <= 0)) {
+    context.addIssue({
+      code: 'custom',
+      message: 'A partial month requires a paid amount greater than zero.',
+      path: ['paid_amount'],
+    })
+  }
+})
+
 const onboardTenantSchema = z.object({
   name: z.string().trim().min(1, 'Tenant name is required.').max(120),
   phone: phoneSchema,
@@ -36,7 +57,23 @@ const onboardTenantSchema = z.object({
   move_in_date: dateSchema,
   agreement_end_date: dateSchema.nullable().optional(),
   drive_doc_link: httpsLinkSchema.optional().default(''),
-}).strict()
+  historical_months: z.array(historicalMonthSchema)
+    .max(240, 'Past rent history can contain at most 240 months.')
+    .optional()
+    .default([]),
+}).strict().superRefine((value, context) => {
+  const seen = new Set<string>()
+  for (const [index, month] of value.historical_months.entries()) {
+    if (seen.has(month.billing_month)) {
+      context.addIssue({
+        code: 'custom',
+        message: `${month.billing_month} appears more than once in past rent history.`,
+        path: ['historical_months', index, 'billing_month'],
+      })
+    }
+    seen.add(month.billing_month)
+  }
+})
 
 const moveOutSchema = z.object({
   move_out_date: dateSchema,
@@ -306,37 +343,174 @@ flats.post('/:id/tenants', async (context) => {
   const parsed = await parseJson(context, onboardTenantSchema)
   if (!parsed.ok) return parsed.response
   const value = parsed.data
-  const now = new Date().toISOString()
+  const today = istDateString(new Date())
+  const currentMonth = today.slice(0, 7)
+  const moveInMonth = value.move_in_date.slice(0, 7)
 
-  try {
-    const [insertResult] = await context.env.DB.batch([
+  if (value.move_in_date > today) {
+    return context.json({ error: { code: 'INVALID_MOVE_IN_DATE', message: 'Move-in date cannot be in the future.' } }, 400)
+  }
+
+  const historicalMonths = value.historical_months
+    .map((month) => ({ ...month, rent_amount: month.rent_amount ?? row.base_rent }))
+    .sort((left, right) => left.billing_month.localeCompare(right.billing_month))
+
+  let runningArrears = 0
+  const normalizedHistory: Array<{
+    billing_month: string
+    status: 'PAID' | 'UNPAID' | 'PARTIAL'
+    rent_amount: number
+    paid_amount: number
+    arrears: number
+  }> = []
+  for (const month of historicalMonths) {
+    if (month.billing_month < moveInMonth) {
+      return context.json({
+        error: {
+          code: 'HISTORICAL_MONTH_BEFORE_MOVE_IN',
+          message: `${month.billing_month} is before the tenant's move-in month.`,
+        },
+      }, 400)
+    }
+    if (month.billing_month >= currentMonth) {
+      return context.json({
+        error: {
+          code: 'HISTORICAL_MONTH_NOT_PAST',
+          message: `${month.billing_month} is not a completed past month.`,
+        },
+      }, 400)
+    }
+
+    const rentAmount = month.rent_amount
+    const paidAmount = month.status === 'PAID'
+      ? rentAmount
+      : month.status === 'PARTIAL'
+        ? month.paid_amount!
+        : 0
+    if (month.status === 'PARTIAL' && paidAmount >= rentAmount) {
+      return context.json({
+        error: {
+          code: 'INVALID_PARTIAL_AMOUNT',
+          message: `Partial payment for ${month.billing_month} must be less than the rent amount.`,
+        },
+      }, 400)
+    }
+
+    normalizedHistory.push({
+      billing_month: month.billing_month,
+      status: month.status,
+      rent_amount: rentAmount,
+      paid_amount: paidAmount,
+      arrears: runningArrears,
+    })
+    runningArrears += rentAmount - paidAmount
+  }
+
+  if (normalizedHistory.length > 0) {
+    const placeholders = normalizedHistory.map(() => '?').join(', ')
+    const conflict = await context.env.DB.prepare(
+      `SELECT billing_month FROM bills
+       WHERE flat_id = ? AND billing_month IN (${placeholders})
+       ORDER BY billing_month ASC LIMIT 1`,
+    ).bind(id, ...normalizedHistory.map((month) => month.billing_month)).first<{ billing_month: string }>()
+    if (conflict) {
+      return context.json({
+        error: {
+          code: 'HISTORICAL_BILL_EXISTS',
+          message: `A bill already exists for ${conflict.billing_month}.`,
+        },
+      }, 409)
+    }
+  }
+
+  const now = new Date().toISOString()
+  const statements: D1PreparedStatement[] = [
+    context.env.DB.prepare(
+      `INSERT INTO tenants (
+        flat_id, name, phone, security_deposit, move_in_date,
+        agreement_end_date, drive_doc_link, is_active, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?) RETURNING id`,
+    ).bind(
+      id,
+      value.name,
+      value.phone,
+      value.security_deposit,
+      value.move_in_date,
+      value.agreement_end_date ?? null,
+      value.drive_doc_link || null,
+      now,
+    ),
+    context.env.DB.prepare("UPDATE flats SET status = 'OCCUPIED' WHERE id = ?").bind(id),
+  ]
+
+  for (const month of normalizedHistory) {
+    statements.push(
       context.env.DB.prepare(
-        `INSERT INTO tenants (
-          flat_id, name, phone, security_deposit, move_in_date,
-          agreement_end_date, drive_doc_link, is_active, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?) RETURNING id`,
+        `INSERT INTO bills (
+           flat_id, tenant_id, billing_month, prev_reading, curr_reading,
+           unit_rate, electricity_amount, base_rent, fixed_charges,
+           extra_charges, extra_charges_note, arrears, total_amount,
+           paid_amount, status, created_at
+         ) VALUES (
+           ?, (SELECT id FROM tenants WHERE flat_id = ? AND is_active = 1), ?, ?, ?,
+           0, 0, ?, 0, 0, NULL, ?, ?, ?, ?, ?
+         )`,
       ).bind(
         id,
-        value.name,
-        value.phone,
-        value.security_deposit,
-        value.move_in_date,
-        value.agreement_end_date ?? null,
-        value.drive_doc_link || null,
+        id,
+        month.billing_month,
+        row.last_meter_reading,
+        row.last_meter_reading,
+        month.rent_amount,
+        month.arrears,
+        month.rent_amount,
+        month.paid_amount,
+        month.status,
         now,
       ),
-      context.env.DB.prepare("UPDATE flats SET status = 'OCCUPIED' WHERE id = ?").bind(id),
-    ])
+    )
+    if (month.paid_amount > 0) {
+      statements.push(
+        context.env.DB.prepare(
+          `INSERT INTO payments (bill_id, amount, mode, paid_at, note, created_at)
+           SELECT b.id, ?, 'CASH', ?, 'Past rent imported during tenant onboarding', ?
+           FROM bills b
+           WHERE b.flat_id = ? AND b.billing_month = ?
+             AND b.tenant_id = (SELECT id FROM tenants WHERE flat_id = ? AND is_active = 1)`,
+        ).bind(
+          month.paid_amount,
+          dueDateForMonth(value.move_in_date, month.billing_month),
+          now,
+          id,
+          month.billing_month,
+          id,
+        ),
+      )
+    }
+  }
+
+  try {
+    const [insertResult] = await context.env.DB.batch(statements)
     const tenantId = Number((insertResult.results[0] as { id: number }).id)
-    const tenant = await context.env.DB.prepare(
-      `SELECT id, flat_id, name, phone, security_deposit, move_in_date,
-              agreement_end_date, drive_doc_link, is_active, move_out_date, created_at
-       FROM tenants WHERE id = ?`,
-    ).bind(tenantId).first<TenantRow>()
-    return context.json({ tenant: tenantResponse(tenant!) }, 201)
+    const [tenant, historicalBills] = await Promise.all([
+      context.env.DB.prepare(
+        `SELECT id, flat_id, name, phone, security_deposit, move_in_date,
+                agreement_end_date, drive_doc_link, is_active, move_out_date, created_at
+         FROM tenants WHERE id = ?`,
+      ).bind(tenantId).first<TenantRow>(),
+      context.env.DB.prepare(
+        `SELECT id, billing_month, prev_reading, curr_reading, electricity_amount,
+                total_amount, paid_amount, arrears, status
+         FROM bills WHERE tenant_id = ? ORDER BY billing_month ASC`,
+      ).bind(tenantId).all(),
+    ])
+    return context.json({ tenant: tenantResponse(tenant!), historical_bills: historicalBills.results }, 201)
   } catch (error) {
     if (error instanceof Error && /idx_tenants_one_active_per_flat|UNIQUE constraint failed:\s*tenants\.flat_id/i.test(error.message)) {
       return context.json({ error: { code: 'ACTIVE_TENANT_EXISTS', message: 'This flat already has an active tenant.' } }, 409)
+    }
+    if (error instanceof Error && /UNIQUE constraint failed:\s*bills\.flat_id,\s*bills\.billing_month/i.test(error.message)) {
+      return context.json({ error: { code: 'HISTORICAL_BILL_EXISTS', message: 'A bill already exists for one of the selected months.' } }, 409)
     }
     throw error
   }

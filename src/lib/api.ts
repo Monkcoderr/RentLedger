@@ -231,6 +231,13 @@ export interface FlatInput {
   last_meter_reading: number
 }
 
+export interface HistoricalMonthInput {
+  billing_month: string
+  status: 'PAID' | 'UNPAID' | 'PARTIAL'
+  paid_amount?: number
+  rent_amount?: number
+}
+
 export interface TenantInput {
   name: string
   phone: string
@@ -238,6 +245,7 @@ export interface TenantInput {
   move_in_date: string
   agreement_end_date: string | null
   drive_doc_link: string
+  historical_months?: HistoricalMonthInput[]
 }
 
 export interface TenantUpdateInput {
@@ -410,7 +418,7 @@ export const api = {
     request<{ flat: Flat }>(`/api/flats/${id}`, json('PATCH', input)),
   deleteFlat: (id: number) => request<{ ok: true }>(`/api/flats/${id}`, json('DELETE')),
   onboardTenant: (flatId: number, input: TenantInput) =>
-    request<{ tenant: Tenant }>(`/api/flats/${flatId}/tenants`, json('POST', input)),
+    request<{ tenant: Tenant; historical_bills: RecentBill[] }>(`/api/flats/${flatId}/tenants`, json('POST', input)),
   updateTenant: (tenantId: number, input: TenantUpdateInput) =>
     request<{ tenant: Tenant }>(`/api/tenants/${tenantId}`, json('PATCH', input)),
   moveOut: (flatId: number, input: MoveOutInput) =>
